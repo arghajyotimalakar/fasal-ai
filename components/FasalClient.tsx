@@ -71,14 +71,47 @@ function getSeverityIcon(level: string) {
   }
 }
 
-function speakText(text: string) {
-  if ('speechSynthesis' in window) {
+function speakText(text: string, lang: 'hindi' | 'english' = 'hindi') {
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'hi-IN';
-    utterance.rate = 0.85;
+    utterance.lang = lang === 'hindi' ? 'hi-IN' : 'en-IN';
+    utterance.rate = 0.88;
     window.speechSynthesis.speak(utterance);
   }
+}
+
+const SAMPLE_CROPS = [
+  {
+    id: 'wheat_rust',
+    labelHindi: 'गेहूँ (पीला रतुआ)',
+    labelEnglish: 'Wheat Yellow Rust',
+    src: '/samples/wheat_yellow_rust.jpg',
+    fileName: 'wheat_yellow_rust.jpg',
+  },
+  {
+    id: 'rice_blast',
+    labelHindi: 'धान (ब्लास्ट रोग)',
+    labelEnglish: 'Rice Blast',
+    src: '/samples/rice_blast.jpg',
+    fileName: 'rice_blast.jpg',
+  },
+  {
+    id: 'tomato_blight',
+    labelHindi: 'टमाटर (झुलसा)',
+    labelEnglish: 'Tomato Early Blight',
+    src: '/samples/tomato_early_blight.jpg',
+    fileName: 'tomato_early_blight.jpg',
+  },
+];
+
+interface CropKbItem {
+  id: number;
+  cropName: string;
+  season: string;
+  commonDiseases: string[];
+  topStates: string[];
+  prevention: string;
 }
 
 // ─── Main Component ──────────────────────────────────────────────────────────
@@ -91,11 +124,18 @@ export default function FasalClient() {
   const [activeTab, setActiveTab] = useState<'english' | 'hindi'>('hindi');
   const [expandedSection, setExpandedSection] = useState<string | null>('symptoms');
   const [mimeType, setMimeType] = useState('image/jpeg');
+  const [sampleHint, setSampleHint] = useState<string | undefined>(undefined);
+  const [fileName, setFileName] = useState<string | undefined>(undefined);
+  const [analysisSource, setAnalysisSource] = useState<string | null>(null);
+  const [cropKb, setCropKb] = useState<CropKbItem[] | null>(null);
+  const [showKb, setShowKb] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // ─── Image Handler ──────────────────────────────────────────────────────
   const handleImageSelect = useCallback((file: File) => {
     setMimeType(file.type || 'image/jpeg');
+    setFileName(file.name);
+    setSampleHint(undefined);
     const reader = new FileReader();
     reader.onloadend = () => {
       const result = reader.result as string;
@@ -106,6 +146,41 @@ export default function FasalClient() {
     };
     reader.readAsDataURL(file);
   }, []);
+
+  const handleSampleSelect = async (sample: (typeof SAMPLE_CROPS)[number]) => {
+    setError(null);
+    setResult(null);
+    setSampleHint(sample.id);
+    setFileName(sample.fileName);
+    setMimeType('image/jpeg');
+    try {
+      const res = await fetch(sample.src);
+      const blob = await res.blob();
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const dataUrl = reader.result as string;
+        setImagePreview(dataUrl);
+        setImageBase64(dataUrl.split(',')[1]);
+      };
+      reader.readAsDataURL(blob);
+    } catch {
+      setError('Sample photo could not be loaded.');
+    }
+  };
+
+  const toggleCropKnowledgeBase = async () => {
+    const next = !showKb;
+    setShowKb(next);
+    if (next && !cropKb) {
+      try {
+        const res = await fetch('/api/crops');
+        const data = await res.json();
+        if (data.success) setCropKb(data.crops);
+      } catch {
+        // ignore
+      }
+    }
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -129,7 +204,7 @@ export default function FasalClient() {
       const response = await fetch('/api/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageBase64, mimeType }),
+        body: JSON.stringify({ imageBase64, mimeType, sampleHint, fileName }),
       });
       const data = await response.json();
 
@@ -139,6 +214,7 @@ export default function FasalClient() {
       }
 
       setResult(data.result);
+      setAnalysisSource(data.source || 'gemini-2.5-flash');
       setExpandedSection('symptoms');
     } catch {
       setError('Network error. Check your connection and try again.');
@@ -152,6 +228,9 @@ export default function FasalClient() {
     setImagePreview(null);
     setResult(null);
     setError(null);
+    setSampleHint(undefined);
+    setFileName(undefined);
+    setAnalysisSource(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -287,8 +366,34 @@ export default function FasalClient() {
             </div>
           )}
 
+          {/* ─── 1-CLICK DEMO SAMPLE PHOTOS ─────────────────────────── */}
+          <div className="mt-6">
+            <p className="text-green-300 text-xs font-semibold uppercase tracking-wider mb-2.5">
+              ⚡ डेमो नमूना फ़ोटो (1-Click Sample Crops)
+            </p>
+            <div className="grid grid-cols-3 gap-2.5">
+              {SAMPLE_CROPS.map((sample) => (
+                <button
+                  key={sample.id}
+                  type="button"
+                  onClick={() => handleSampleSelect(sample)}
+                  className="bg-white/10 hover:bg-white/20 border border-green-500/30 rounded-2xl p-2 text-left transition-all group"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={sample.src}
+                    alt={sample.labelEnglish}
+                    className="w-full h-16 object-cover rounded-xl mb-1.5 group-hover:scale-[1.02] transition-transform"
+                  />
+                  <p className="text-white font-bold text-xs leading-tight">{sample.labelHindi}</p>
+                  <p className="text-green-300 text-[10px] truncate">{sample.labelEnglish}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* ─── FEATURE CARDS ──────────────────────────────────────── */}
-          <div className="mt-8 space-y-3">
+          <div className="mt-6 space-y-3">
             <p className="text-green-300 text-xs font-semibold uppercase tracking-wider">Fasal AI कैसे काम करता है?</p>
             {[
               { icon: '📸', title: 'फोटो लें', desc: 'रोगग्रस्त फसल की स्पष्ट फोटो लें' },
@@ -303,6 +408,32 @@ export default function FasalClient() {
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* ─── ICAR CROP DATABASE DRAWER ──────────────────────────── */}
+          <div className="mt-6">
+            <button
+              type="button"
+              onClick={toggleCropKnowledgeBase}
+              className="w-full flex items-center justify-between bg-white/10 hover:bg-white/15 border border-green-500/30 rounded-2xl px-4 py-3 text-left transition-colors"
+            >
+              <span className="text-white font-bold text-sm">📚 ICAR प्रमुख फसल रोग डेटाबेस देखें</span>
+              {showKb ? <ChevronUp className="w-4 h-4 text-green-400" /> : <ChevronDown className="w-4 h-4 text-green-300" />}
+            </button>
+            {showKb && cropKb && (
+              <div className="mt-2 space-y-2">
+                {cropKb.map((c) => (
+                  <div key={c.id} className="bg-white/5 border border-white/10 rounded-2xl p-3">
+                    <div className="flex justify-between items-center mb-1">
+                      <span className="text-white font-bold text-sm">{c.cropName}</span>
+                      <span className="text-[11px] bg-green-700/60 text-green-200 px-2 py-0.5 rounded-full">{c.season}</span>
+                    </div>
+                    <p className="text-green-200 text-xs">रोग: {c.commonDiseases.join(', ')}</p>
+                    <p className="text-green-400 text-[11px] mt-1">रोकथाम: {c.prevention}</p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -404,15 +535,26 @@ export default function FasalClient() {
               onClick={() =>
                 speakText(
                   activeTab === 'hindi'
-                    ? `${result.cropNameHindi} में ${result.diseaseNameHindi} पाई गई है। ${result.urgencyHindi}`
-                    : `${result.cropName} has ${result.diseaseName}. ${result.urgency}`
+                    ? `${result.cropNameHindi} में ${result.diseaseNameHindi} पाई गई है। ${result.urgencyHindi}। उपचार: ${result.treatment.immediateHindi[0]}`
+                    : `${result.cropName} has ${result.diseaseName}. ${result.urgency}. Immediate step: ${result.treatment.immediate[0]}`,
+                  activeTab
                 )
               }
               className="mt-3 w-full flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-green-300 text-sm font-bold py-2.5 rounded-2xl transition-colors"
             >
               <Volume2 className="w-4 h-4" />
-              {activeTab === 'hindi' ? '🔊 सुनें (Hindi)' : '🔊 Listen'}
+              {activeTab === 'hindi' ? '🔊 सुनें (Hindi Voice)' : '🔊 Listen (English Voice)'}
             </button>
+
+            {analysisSource && (
+              <div className="mt-2.5 text-center">
+                <span className="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white/10 text-green-300">
+                  {analysisSource === 'gemini-2.5-flash'
+                    ? '🤖 Analyzed live by Google Gemini 2.5 Flash'
+                    : '⚡ ICAR Offline Demo Mode (Add GEMINI_API_KEY in .env for live vision)'}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Yield Loss Warning */}
