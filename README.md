@@ -6,7 +6,7 @@
 [![Next.js](https://img.shields.io/badge/Next.js-15.2-black?logo=next.js)](https://nextjs.org/)
 [![Gemini AI](https://img.shields.io/badge/AI-Gemini%202.5%20Flash-4285F4?logo=google)](https://aistudio.google.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-23%2F23%20Passing-brightgreen)](tests/run-tests.js)
+[![Tests](https://img.shields.io/badge/Tests-24%2F24%20Passing-brightgreen)](tests/run-tests.js)
 
 > **"Think Global, Hack Local — Technology for Social Transformation"**
 > Official Submission for **VBYLD 2027 — Hack for Social Cause**
@@ -61,7 +61,7 @@ A **mobile-first Progressive Web App** that puts a Google Gemini AI agronomist i
 - **Styling**: Tailwind CSS 3.4, Mobile-first PWA
 - **Voice**: Web Speech Synthesis API (Hindi Text-to-Speech, zero cost)
 - **Backend**: Next.js API Routes (serverless, zero infrastructure)
-- **Testing**: Node.js built-in `assert` module — 23 tests, 100% pass rate
+- **Testing**: Node.js built-in `assert` module — 24 tests, 100% pass rate
 
 ---
 
@@ -96,7 +96,7 @@ NEXT_PUBLIC_APP_URL="http://localhost:3001"
 ### 4. Run Tests
 ```bash
 npm test
-# Expected: 23/23 Tests Passed ✅
+# Expected: 24/24 Tests Passed ✅
 ```
 
 ### 5. Start the App

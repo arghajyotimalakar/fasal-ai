@@ -155,10 +155,18 @@ test('Main FasalClient component exists', () => {
   const p = path.join(__dirname, '../components/FasalClient.tsx');
   assert.strictEqual(fs.existsSync(p), true);
 });
-test('Gemini AI integration is configured in analysis route', () => {
+test('Gemini AI integration and model fallback are configured in analysis route', () => {
   const content = fs.readFileSync(path.join(__dirname, '../app/api/analyze/route.ts'), 'utf-8');
-  assert.ok(content.includes('gemini-2.5-flash'), 'Gemini model not found in API route');
+  assert.ok(content.includes('gemini-2.5-flash'), 'Gemini primary model not found in API route');
+  assert.ok(content.includes('gemini-flash-latest'), 'Gemini fallback model not found in API route');
+  assert.ok(content.includes('liveAI'), 'liveAI status check missing in GET /api/analyze');
   assert.ok(content.includes('GEMINI_API_KEY'), 'API key config missing');
+});
+test('PWA icons (192px & 512px) and mobile photo compression exist', () => {
+  assert.strictEqual(fs.existsSync(path.join(__dirname, '../public/icon-192.png')), true);
+  assert.strictEqual(fs.existsSync(path.join(__dirname, '../public/icon-512.png')), true);
+  const clientCode = fs.readFileSync(path.join(__dirname, '../components/FasalClient.tsx'), 'utf-8');
+  assert.ok(clientCode.includes('compressImageToJpeg'), 'Client photo compression missing');
 });
 test('License file exists (MIT open source)', () => {
   const p = path.join(__dirname, '../LICENSE');

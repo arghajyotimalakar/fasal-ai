@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
+
+export const maxDuration = 30;
 
 // ─── Types ──────────────────────────────────────────────────────────────────
-interface CropAnalysisResult {
+export interface CropAnalysisResult {
   cropName: string;
   cropNameHindi: string;
   diseaseName: string;
@@ -31,7 +33,7 @@ interface CropAnalysisResult {
   kccHelpline: string;
 }
 
-// ─── Fallback local intelligence (works even without Gemini API key) ─────────
+// ─── Built-in ICAR Demo Examples (for explicit Demo button taps) ─────────────
 const FALLBACK_DISEASES: Record<string, CropAnalysisResult> = {
   wheat_rust: {
     cropName: 'Wheat',
@@ -142,85 +144,171 @@ function resolveDemoFallback(sampleHint?: string, fileName?: string): CropAnalys
   return FALLBACK_DISEASES.wheat_rust;
 }
 
-// ─── GET health check ─────────────────────────────────────────────────────────
+function asStringArray(val: unknown, fallback: string[]): string[] {
+  if (Array.isArray(val)) {
+    const cleaned = val.filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+    if (cleaned.length > 0) return cleaned;
+  }
+  return fallback;
+}
+
+function normalizeAiResult(raw: Record<string, unknown>): CropAnalysisResult {
+  const sev = String(raw.severityLevel || 'MEDIUM').toUpperCase();
+  const validSeverity: CropAnalysisResult['severityLevel'] =
+    sev === 'LOW' || sev === 'MEDIUM' || sev === 'HIGH' || sev === 'CRITICAL' ? sev : 'MEDIUM';
+
+  const confNum = Number(raw.confidenceScore);
+  const confidenceScore = Number.isFinite(confNum) ? Math.max(0, Math.min(100, Math.round(confNum))) : 80;
+  const t = (raw.treatment && typeof raw.treatment === 'object' ? raw.treatment : {}) as Record<string, unknown>;
+
+  return {
+    cropName: typeof raw.cropName === 'string' && raw.cropName ? raw.cropName : 'Detected Crop',
+    cropNameHindi: typeof raw.cropNameHindi === 'string' && raw.cropNameHindi ? raw.cropNameHindi : 'पहचानी गई फसल',
+    diseaseName: typeof raw.diseaseName === 'string' && raw.diseaseName ? raw.diseaseName : 'Crop Condition',
+    diseaseNameHindi: typeof raw.diseaseNameHindi === 'string' && raw.diseaseNameHindi ? raw.diseaseNameHindi : 'फसल की स्थिति',
+    severityLevel: validSeverity,
+    confidenceScore,
+    isHealthy: Boolean(raw.isHealthy),
+    symptoms: asStringArray(raw.symptoms, ['Visual discoloration or spots detected on leaf surface']),
+    symptomsHindi: asStringArray(raw.symptomsHindi, ['पत्तियों पर रंग परिवर्तन या धब्बे दिखाई दे रहे हैं']),
+    causes: typeof raw.causes === 'string' && raw.causes ? raw.causes : 'Environmental stress or pathogen infection.',
+    causesHindi: typeof raw.causesHindi === 'string' && raw.causesHindi ? raw.causesHindi : 'मौसम तनाव या फफूँदी/जीवाणु संक्रमण।',
+    treatment: {
+      immediate: asStringArray(t.immediate, ['Inspect surrounding plants and isolate severely affected leaves']),
+      immediateHindi: asStringArray(t.immediateHindi, ['आसपास के पौधों की जाँच करें और संक्रमित पत्तियां अलग करें']),
+      chemical: asStringArray(t.chemical, ['Consult local KVK/Agri officer for exact dosage before spraying']),
+      chemicalHindi: asStringArray(t.chemicalHindi, ['छिड़काव से पहले नजदीकी KVK या कृषि केंद्र से सही मात्रा की पुष्टि करें']),
+      organic: asStringArray(t.organic, ['Neem oil spray (3-5 ml/litre water) as safe preventive measure']),
+      organicHindi: asStringArray(t.organicHindi, ['सुरक्षित बचाव के लिए नीम के तेल (3-5 ml/लीटर पानी) का छिड़काव करें']),
+    },
+    prevention: asStringArray(raw.prevention, ['Use certified disease-resistant seeds and ensure good drainage']),
+    preventionHindi: asStringArray(raw.preventionHindi, ['प्रमाणित रोग-प्रतिरोधी बीज और उचित जल निकासी का उपयोग करें']),
+    estimatedYieldLoss:
+      typeof raw.estimatedYieldLoss === 'string' && raw.estimatedYieldLoss ? raw.estimatedYieldLoss : 'Varies by spread stage',
+    urgency: typeof raw.urgency === 'string' && raw.urgency ? raw.urgency : '⚠️ Monitor closely and confirm with KVK',
+    urgencyHindi: typeof raw.urgencyHindi === 'string' && raw.urgencyHindi ? raw.urgencyHindi : '⚠️ फसल की निगरानी करें और KVK से सलाह लें',
+    nearbyHelp:
+      typeof raw.nearbyHelp === 'string' && raw.nearbyHelp
+        ? raw.nearbyHelp
+        : 'Visit your nearest Krishi Vigyan Kendra (KVK) or District Agriculture Officer',
+    kccHelpline:
+      typeof raw.kccHelpline === 'string' && raw.kccHelpline
+        ? raw.kccHelpline
+        : '📞 Kisan Call Centre: 1800-180-1551 (Free, 24/7, Hindi)',
+  };
+}
+
+function getConfiguredApiKey(): string | null {
+  const raw = process.env.GEMINI_API_KEY?.trim() || '';
+  if (!raw || raw === 'your-gemini-api-key-here' || raw === 'your-free-gemini-api-key-here' || raw.length < 15) {
+    return null;
+  }
+  return raw;
+}
+
+// ─── GET health & liveAI status check ───────────────────────────────────────
 export async function GET() {
-  return NextResponse.json({ status: 'Fasal AI API Ready', version: '1.0.0' });
+  const apiKey = getConfiguredApiKey();
+  const primaryModel = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+  return NextResponse.json({
+    status: 'Fasal AI API Ready',
+    version: '1.0.0',
+    liveAI: Boolean(apiKey),
+    model: primaryModel,
+  });
 }
 
 // ─── POST: Main crop disease analysis ────────────────────────────────────────
 export async function POST(req: NextRequest) {
   try {
-    const { imageBase64, mimeType = 'image/jpeg', sampleHint, fileName } = await req.json();
+    const { imageBase64, mimeType = 'image/jpeg', sampleHint, fileName, demoMode } = await req.json();
 
-    if (!imageBase64) {
-      return NextResponse.json({ error: 'Image data is required' }, { status: 400 });
+    // ─── Explicit Demo Mode (3 Built-In Sample Buttons) ──────────────────────
+    if (demoMode === true || sampleHint) {
+      const demoResult = resolveDemoFallback(sampleHint, fileName);
+      return NextResponse.json({
+        success: true,
+        result: demoResult,
+        source: 'demo-mode',
+        note: 'Built-in ICAR demo example.',
+      });
     }
 
-    const cleanBase64 = imageBase64.replace(/^data:image\/[a-z]+;base64,/, '');
-    const apiKey = process.env.GEMINI_API_KEY;
+    if (!imageBase64 || typeof imageBase64 !== 'string') {
+      return NextResponse.json({ success: false, error: 'Image data is required' }, { status: 400 });
+    }
 
-    // ─── Gemini Vision AI Analysis ──────────────────────────────────────
-    if (apiKey && apiKey.length > 10) {
+    const cleanBase64 = imageBase64.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
+    const apiKey = getConfiguredApiKey();
+
+    if (!apiKey) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'NO_API_KEY',
+          error:
+            'Live AI is not configured yet (GEMINI_API_KEY missing). Add GEMINI_API_KEY in .env.local or Vercel Environment Variables, or tap one of the 3 Demo buttons below.',
+        },
+        { status: 503 }
+      );
+    }
+
+    const ai = new GoogleGenAI({ apiKey });
+    const primaryModel = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+    const modelsToTry = primaryModel === 'gemini-flash-latest' ? ['gemini-flash-latest'] : [primaryModel, 'gemini-flash-latest'];
+
+    const promptText = `You are FasalAI, an expert agricultural scientist specializing in Indian crop diseases.
+Analyze the uploaded crop/plant image and provide a comprehensive disease diagnosis.
+
+You are trained on Indian agricultural conditions, monsoon crop diseases, ICAR research, and Kisan knowledge.
+Always provide actionable advice that a semi-literate Indian farmer can understand and implement immediately.
+Provide all text in BOTH English AND Hindi (Devanagari script).
+
+If the crop is healthy, set "isHealthy": true, "severityLevel": "LOW", and still provide preventive tips.
+If the image is NOT a plant/crop leaf, clearly say so in diseaseName and diseaseNameHindi and ask the farmer to upload a clear crop photo.
+Be specific about the disease name, treatment chemicals available in Indian rural markets, and organic/home-remedy alternatives.
+
+Return ONLY valid JSON with this EXACT structure (no markdown fences):
+{
+  "cropName": "English crop name",
+  "cropNameHindi": "हिंदी में फसल का नाम",
+  "diseaseName": "Disease name in English",
+  "diseaseNameHindi": "हिंदी में रोग का नाम",
+  "severityLevel": "LOW|MEDIUM|HIGH|CRITICAL",
+  "confidenceScore": 85,
+  "isHealthy": false,
+  "symptoms": ["symptom 1", "symptom 2"],
+  "symptomsHindi": ["लक्षण 1", "लक्षण 2"],
+  "causes": "Brief cause explanation",
+  "causesHindi": "हिंदी में कारण",
+  "treatment": {
+    "immediate": ["step 1", "step 2"],
+    "immediateHindi": ["चरण 1", "चरण 2"],
+    "chemical": ["chemical treatment"],
+    "chemicalHindi": ["रासायनिक उपचार"],
+    "organic": ["organic remedy"],
+    "organicHindi": ["जैविक उपाय"]
+  },
+  "prevention": ["prevention tip 1"],
+  "preventionHindi": ["रोकथाम 1"],
+  "estimatedYieldLoss": "XX% if untreated",
+  "urgency": "English urgency message",
+  "urgencyHindi": "हिंदी में तात्कालिकता",
+  "nearbyHelp": "Visit your KVK or agriculture officer",
+  "kccHelpline": "📞 Kisan Call Centre: 1800-180-1551 (Free, 24/7)"
+}`;
+
+    let lastError: unknown = null;
+    for (const modelName of modelsToTry) {
       try {
-        const ai = new GoogleGenAI({ apiKey });
-
-        const systemPrompt = `You are FasalAI, an expert agricultural scientist specializing in Indian crop diseases. 
-        Analyze the uploaded crop/plant image and provide a comprehensive disease diagnosis.
-        
-        You are trained on Indian agricultural conditions, monsoon crop diseases, ICAR research, and Kisan knowledge.
-        Always provide actionable advice that a semi-literate Indian farmer can understand and implement immediately.
-        Provide all text in BOTH English AND Hindi (Devanagari script).
-        
-        If the crop is healthy, still provide preventive tips.
-        Be specific about the disease name, treatment chemicals available in Indian rural markets, and organic/home-remedy alternatives.`;
-
         const response = await ai.models.generateContent({
-          model: 'gemini-2.5-flash',
+          model: modelName,
           contents: [
             {
               role: 'user',
               parts: [
-                {
-                  inlineData: {
-                    data: cleanBase64,
-                    mimeType: mimeType,
-                  },
-                },
-                {
-                  text: `${systemPrompt}
-                  
-                  Analyze this crop image and return a JSON object with this EXACT structure:
-                  {
-                    "cropName": "English crop name",
-                    "cropNameHindi": "हिंदी में फसल का नाम",
-                    "diseaseName": "Disease name in English",
-                    "diseaseNameHindi": "हिंदी में रोग का नाम",
-                    "severityLevel": "LOW|MEDIUM|HIGH|CRITICAL",
-                    "confidenceScore": 85,
-                    "isHealthy": false,
-                    "symptoms": ["symptom 1", "symptom 2"],
-                    "symptomsHindi": ["लक्षण 1", "लक्षण 2"],
-                    "causes": "Brief cause explanation",
-                    "causesHindi": "हिंदी में कारण",
-                    "treatment": {
-                      "immediate": ["step 1", "step 2"],
-                      "immediateHindi": ["चरण 1", "चरण 2"],
-                      "chemical": ["chemical treatment"],
-                      "chemicalHindi": ["रासायनिक उपचार"],
-                      "organic": ["organic remedy"],
-                      "organicHindi": ["जैविक उपाय"]
-                    },
-                    "prevention": ["prevention tip 1"],
-                    "preventionHindi": ["रोकथाम 1"],
-                    "estimatedYieldLoss": "XX% if untreated",
-                    "urgency": "English urgency message",
-                    "urgencyHindi": "हिंदी में तात्कालिकता",
-                    "nearbyHelp": "Visit your KVK or agriculture officer",
-                    "kccHelpline": "📞 Kisan Call Centre: 1800-180-1551 (Free, 24/7)"
-                  }
-                  
-                  Return ONLY valid JSON, no markdown code blocks.`,
-                },
+                { inlineData: { data: cleanBase64, mimeType } },
+                { text: promptText },
               ],
             },
           ],
@@ -229,24 +317,29 @@ export async function POST(req: NextRequest) {
         const raw = response.candidates?.[0]?.content?.parts?.[0]?.text || '';
         const jsonMatch = raw.match(/\{[\s\S]*\}/);
         if (jsonMatch) {
-          const result = JSON.parse(jsonMatch[0]) as CropAnalysisResult;
-          return NextResponse.json({ success: true, result, source: 'gemini-2.5-flash' });
+          const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+          const result = normalizeAiResult(parsed);
+          return NextResponse.json({ success: true, result, source: modelName });
         }
-      } catch (aiError) {
-        console.error('Gemini API error, using smart fallback:', aiError);
+        lastError = new Error(`Model ${modelName} returned non-JSON response.`);
+      } catch (err) {
+        lastError = err;
+        console.error(`Gemini model ${modelName} failed:`, err);
       }
     }
 
-    // ─── Smart Fallback (No API key or AI error): Return demo data ───────
-    const fallback = resolveDemoFallback(sampleHint, fileName);
-    return NextResponse.json({
-      success: true,
-      result: fallback,
-      source: 'demo-mode',
-      note: 'Running in ICAR Offline Demo Mode. Add GEMINI_API_KEY to .env for live AI analysis.',
-    });
+    console.error('All Gemini models failed:', lastError);
+    return NextResponse.json(
+      {
+        success: false,
+        code: 'AI_FAILED',
+        error:
+          'Live AI analysis failed. Please verify your GEMINI_API_KEY in Google AI Studio (or set GEMINI_MODEL=gemini-flash-latest in Vercel), or use the built-in Demo buttons below.',
+      },
+      { status: 502 }
+    );
   } catch (error) {
     console.error('Fasal AI API Error:', error);
-    return NextResponse.json({ error: 'Analysis failed. Please try again.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Analysis failed. Please try again.' }, { status: 500 });
   }
 }

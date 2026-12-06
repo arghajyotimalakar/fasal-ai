@@ -45,16 +45,15 @@ Before you hit **Record**, have these **3 browser tabs** open and ready:
 >
 > *Right at the top, a farmer has one-tap access to the national Kisan Call Centre helpline (`1800-180-1551`), and the entire interface is in clear Hindi.*
 >
-> *A farmer can either tap **'फोटो लें'** to snap a live camera photo in the field, drag-and-drop an image, or test with our sample crops."*
+> *A farmer can either tap **'📸 Camera'** to snap a live photo in the field, tap **'🖼️ Gallery'** to pick an existing photo (automatically shrunk to ≤1024px for fast mobile upload), or tap one of our built-in **🧪 Demo** crop examples."*
 
 ---
 
 ### ⏱️ 1:15 – 2:30 | Task 1 & 2: Live Crop Disease Detection + Voice Output + Dual Remedies
 **Action on Screen:**
-1. Click the first sample photo: **`गेहूँ (पीला रतुआ) / Wheat Yellow Rust`** (or click upload and pick `tests/sample-images/wheat_yellow_rust.jpg`).
-2. Show the photo preview cleanly loaded, then click **"⚡ AI से जाँचें"**.
-3. Wait ~1 second for the diagnosis result card to appear.
-4. Click **"🔊 सुनें (Hindi Voice)"** so the jury hears the Hindi voice output!
+1. Click the first demo button: **`गेहूँ (पीला रतुआ) / Wheat Yellow Rust`** (or tap **🖼️ Gallery** and upload `tests/sample-images/wheat_yellow_rust.jpg` for Live AI).
+2. Notice the clear **🧪 डेमो उदाहरण** badge (or **✅ Live AI Analysis** badge for real uploaded photos).
+3. Click **"🔊 सुनें (Hindi Voice)"** so the jury hears the Hindi voice output!
 5. Click through the accordions:
    - **🔍 लक्षण (Symptoms)**
    - **🧬 कारण (Causes)**
@@ -63,7 +62,7 @@ Before you hit **Record**, have these **3 browser tabs** open and ready:
 6. Toggle the language switch at the top from **`🇮🇳 हिंदी`** to **`🔤 English`** and back to **`🇮🇳 हिंदी`** to show instant bilingual support!
 
 **Speak:**
-> *"Let's test this on a real infected wheat leaf. I select the photo and tap **'AI से जाँचें'**. Our backend sends the image to Google Gemini 2.5 Flash Vision AI — and in Demo Mode, it also works offline using our ICAR-aligned fallback engine.*
+> *"Let's test this on an infected wheat leaf. Real uploaded photos are shrunk in-browser for fast mobile upload and analyzed by Google Gemini 2.5 Flash Vision AI (with automatic fallback to `gemini-flash-latest`). If live AI is unavailable, I can show our built-in ICAR examples, which are clearly labelled as **Demo**.*
 >
 > *Instantly, Fasal AI identifies **Wheat Yellow Rust (गेहूँ का पीला रतुआ)** with **HIGH severity**, an **87% confidence score**, and warns of **20 to 40% yield loss** if untreated within 2 weeks.*
 >
@@ -76,9 +75,8 @@ Before you hit **Record**, have these **3 browser tabs** open and ready:
 ### ⏱️ 2:30 – 3:05 | Task 3: Multi-Crop Verification (Rice Blast Demo)
 **Action on Screen:**
 1. Click **"📸 नई फसल जाँचें"** at the bottom.
-2. Click the second sample photo: **`धान (ब्लास्ट रोग) / Rice Blast`**.
-3. Click **"⚡ AI से जाँचें"**.
-4. Show the new result: **CRITICAL severity (91% confidence)**, Rice Blast (`धान का झुलसा रोग`), with different chemical (`Tricyclazole 75% WP`) and organic (`Pseudomonas / Cow urine + garlic`) treatment tailored specifically to paddy!
+2. Tap the second demo button: **`धान (ब्लास्ट रोग) / Rice Blast`**.
+3. Show the new result: **CRITICAL severity (91% confidence)**, Rice Blast (`धान का झुलसा रोग`), with different chemical (`Tricyclazole 75% WP`) and organic (`Pseudomonas / Cow urine + garlic`) treatment tailored specifically to paddy!
 
 **Speak:**
 > *"Let's scan a second crop — Paddy Rice. Fasal AI detects **Rice Blast Disease** at **CRITICAL severity** with **91% confidence**, immediately advising the farmer to stop urea top-dressing and apply Tricyclazole or bio-agents within 48 hours. Every diagnosis is tailored to the exact crop and Indian market."*
@@ -88,10 +86,10 @@ Before you hit **Record**, have these **3 browser tabs** open and ready:
 ### ⏱️ 3:05 – 3:45 | Technical Stack, Open-Source GitHub & Tests
 **Action on Screen:**
 - Switch briefly to **Tab 3 (`https://github.com/arghajyotimalakar/fasal-ai`)**, scrolling past `README.md`, `ARCHITECTURE.md`, `DESIGN_DOCUMENTATION.md`, `sample_data/`, `tests/`, and `LICENSE`.
-- Optionally flash your terminal showing `23/23 Tests Passed` (or Slide 3 & 4 of `official_presentation.html`).
+- Optionally flash your terminal showing `24/24 Tests Passed` (or Slide 3 & 4 of `official_presentation.html`).
 
 **Speak:**
-> *"All source code is 100% open-source under the MIT License on GitHub, complete with our architecture documentation, Mermaid diagrams, sample datasets, and **23 out of 23 automated test cases passing**.*
+> *"All source code is 100% open-source under the MIT License on GitHub, complete with our architecture documentation, Mermaid diagrams, sample datasets, and **24 out of 24 automated test cases passing**.*
 >
 > *In terms of impact: we cut diagnosis time from 7 days down to 30 seconds, help farmers save ₹30,000 to ₹80,000 per season, and directly support **UN SDG 2 (Zero Hunger)** and **SDG 1 (No Poverty)** through CSCs and Krishi Vigyan Kendras. Thank you!"*
 
